@@ -1,0 +1,81 @@
+# Tags a release when a merge to main raises the Watch app's version, then runs
+# its publish job. Nobody tags by hand. See docs/RELEASING.md.
+#
+#   [merge raises version + changelog section] -> scripts/release.py pending -> git tag <scope>/vX.Y.Z
+#     -> testflight.yml (with that tag)
+#
+# A tag pushed with the workflow token starts no other workflow, so the publish
+# jobs are called here. "Run workflow" with a scope tags and publishes that
+# scope's current version when it has no tag yet.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Config/Base.xcconfig"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Scope whose current version to tag and publish
+        type: choice
+        options: [watchos]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      watchos: ${{ steps.tag.outputs.watchos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Tag what this push releases
+        id: tag
+        env:
+          SCOPE: ${{ inputs.scope }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$SCOPE" ]; then
+            pending="$(python3 scripts/release.py pending --scope "$SCOPE" --after "$GITHUB_SHA" --json)"
+          else
+            pending="$(python3 scripts/release.py pending --before "$BEFORE" --after "$GITHUB_SHA" --json)"
+          fi
+          echo "To release: $pending"
+          for row in $(jq -c '.[]' <<<"$pending"); do
+            scope="$(jq -r .scope <<<"$row")"
+            tag="$(jq -r .tag <<<"$row")"
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+            echo "$scope=$tag" >> "$GITHUB_OUTPUT"
+            echo "- \`$tag\` at ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  watchos:
+    needs: tag
+    if: needs.tag.outputs.watchos != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/testflight.yml
+    with:
+      tag: ${{ needs.tag.outputs.watchos }}
+    # Only the secrets TestFlight signs and uploads with.
+    secrets:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      SIGNING_CERT_P12_BASE64: ${{ secrets.SIGNING_CERT_P12_BASE64 }}
+      SIGNING_CERT_P12_PASSWORD: ${{ secrets.SIGNING_CERT_P12_PASSWORD }}
+      WATCHTALK_BUNDLE_ID_PREFIX: ${{ secrets.WATCHTALK_BUNDLE_ID_PREFIX }}

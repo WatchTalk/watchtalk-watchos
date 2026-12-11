@@ -1,0 +1,31 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+.build/
+
+# Signing material and local signing config
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.p12
+*.cer
+*.certSigningRequest
+Config/Signing.local.xcconfig
+
+# Local server address and tokens for the Watch build
+Config/Server.local.xcconfig
+
+# macOS
+.DS_Store
+
+# Python (scripts/)
+__pycache__/
+
+# Claude Code: keep local settings out, track the repo skills
+.claude/*
+!.claude/skills/
+
+# Playwright MCP
+.playwright-mcp/
