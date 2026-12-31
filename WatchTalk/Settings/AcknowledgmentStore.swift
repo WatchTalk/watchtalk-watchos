@@ -153,7 +153,7 @@ final class AcknowledgmentStore {
             save(nil)
         } catch {
             onServerAnswer?(false)
-            Self.logger.info("Acknowledgment not refreshed: \(String(describing: error), privacy: .public)")
+            Self.logger.info("Acknowledgment not refreshed: \(String(describing: error), privacy: .private)")
         }
     }
 

@@ -11,7 +11,7 @@ struct VoiceList: Decodable, Equatable, Sendable {
 
     /// As a `session.ready` would report it; `nil` without a usable list.
     var catalog: VoiceCatalog? {
-        guard !voices.isEmpty else { return nil }
+        guard !voices.isEmpty, voices.count <= 64 else { return nil }
         return VoiceCatalog(voices: voices, current: voice ?? voices[0].id)
     }
 }
@@ -75,7 +75,18 @@ struct VoiceService: VoiceServing {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            // Streamed with a hard cap: a hostile/broken server cannot
+            // exhaust memory or disk with an unbounded body.
+            let (bytes, resp) = try await session.bytes(for: request)
+            response = resp
+            var collected = Data()
+            for try await byte in bytes {
+                collected.append(byte)
+                if collected.count > 8 * 1024 * 1024 { throw VoiceRequestError.invalidResponse }
+            }
+            data = collected
+        } catch let error as VoiceRequestError {
+            throw error
         } catch let error as URLError {
             throw .unreachable(code: error.errorCode)
         } catch {

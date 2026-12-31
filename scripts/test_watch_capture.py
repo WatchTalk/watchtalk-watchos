@@ -104,9 +104,10 @@ class RunTests(unittest.TestCase):
         path = self.root / "current.json"
         with self.assertRaises(SystemExit):
             wc.load_state(path)
-        wc.save_state({"run_dir": "x", "files": ["01-a.png"]}, path)
+        run_dir = str(wc.RECORDINGS / "2026-12-02-demo")
+        wc.save_state({"run_dir": run_dir, "udid": "12345678-ABCD", "files": ["01-a.png"]}, path)
         self.assertEqual(json.loads(path.read_text())["files"], ["01-a.png"])
-        self.assertEqual(wc.load_state(path)["run_dir"], "x")
+        self.assertEqual(wc.load_state(path)["run_dir"], run_dir)
 
 
 if __name__ == "__main__":

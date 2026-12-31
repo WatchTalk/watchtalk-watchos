@@ -64,8 +64,11 @@ final class PlaybackQueue {
 
     // MARK: - Turns
 
+    private var turnFrameCount = 0
+
     func beginTurn() {
         isHoldingTurnStart = true
+        turnFrameCount = 0
     }
 
     func endTurn() {
@@ -76,6 +79,9 @@ final class PlaybackQueue {
 
     /// Schedules one valid downlink frame, or holds it at the start of a turn.
     func enqueue(_ frame: Data) {
+        // Bound scheduled+held audio per turn (~10 min of 20 ms frames).
+        turnFrameCount += 1
+        guard turnFrameCount <= 30_000, held.count <= 500 else { return }
         guard let buffer = convert(frame) else {
             convertFailureCount += 1
             return

@@ -153,7 +153,15 @@ def next_file(state: dict, name: str, ext: str) -> Path:
 def load_state(path: Path = STATE) -> dict:
     if not path.exists():
         raise SystemExit("No capture is running. Start one with: scripts/watch_capture.py up <app>")
-    return json.loads(path.read_text())
+    state = json.loads(path.read_text())
+    # The state file drives file writes and simctl: refuse paths/ids that
+    # escape the capture root or are not plain identifiers.
+    run_dir = Path(state.get("run_dir", "")).resolve()
+    if RECORDINGS.resolve() not in run_dir.parents and run_dir != RECORDINGS.resolve():
+        raise SystemExit(f"Refusing suspicious run_dir in state file: {run_dir}")
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", str(state.get("udid", ""))):
+        raise SystemExit("Refusing suspicious udid in state file")
+    return state
 
 
 def save_state(state: dict, path: Path = STATE) -> None:

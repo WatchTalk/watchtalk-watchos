@@ -130,7 +130,7 @@ final class OpeningStore {
                 guard !Task.isCancelled else { return }
                 onServerAnswer?(error == .notFound)
                 // 404: none in this voice; anything else: the call plays the acknowledgment as before.
-                Self.logger.info("Opening not fetched: \(String(describing: error), privacy: .public)")
+                Self.logger.info("Opening not fetched: \(String(describing: error), privacy: .private)")
                 return
             }
             do {

@@ -181,8 +181,11 @@ final class ServerSettings {
             configuration.url.absoluteString, configuration.token,
             configuration.access?.clientID ?? "", configuration.access?.clientSecret ?? "",
         ].joined(separator: "\n").utf8)).map { String(format: "%02x", $0) }.joined()
-        guard defaults.string(forKey: Key.importedFingerprint(route)) != fingerprint else { return }
-        defaults.set(fingerprint, forKey: Key.importedFingerprint(route))
+        // Fingerprint lives in the Keychain, not preferences: an unsalted
+        // credential digest in UserDefaults is an offline guessing oracle.
+        guard secrets.secret(for: Key.importedFingerprint(route)) != fingerprint else { return }
+        secrets.setSecret(fingerprint, for: Key.importedFingerprint(route))
+        defaults.removeObject(forKey: Key.importedFingerprint(route))
         guard details(for: route).isEmpty else { return }
         store(RouteDetails(
             url: configuration.url.absoluteString,

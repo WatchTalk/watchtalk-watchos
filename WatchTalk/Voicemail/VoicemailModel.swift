@@ -93,7 +93,7 @@ final class VoicemailModel {
             show(try await service.waiting(using: server))
         } catch {
             // Keep what is shown; the next refresh tries again.
-            Self.logger.error("Voicemail refresh failed: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Voicemail refresh failed: \(String(describing: error), privacy: .private)")
         }
     }
 
