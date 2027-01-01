@@ -82,7 +82,7 @@ struct VoicemailService: VoicemailServing {
         switch status {
         case 200:
             do {
-                return try JSONDecoder().decode(Waiting.self, from: data).voicemails
+                return Array(try JSONDecoder().decode(Waiting.self, from: data).voicemails.prefix(100))
             } catch {
                 throw .invalidResponse
             }
@@ -126,7 +126,7 @@ struct VoicemailService: VoicemailServing {
             let (_, status) = try await send(Self.missedRequest(callID, server))
             Self.logger.info("Missed call report: HTTP \(status, privacy: .public)")
         } catch {
-            Self.logger.error("Missed call report failed: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Missed call report failed: \(String(describing: error), privacy: .private)")
         }
     }
 
@@ -156,8 +156,15 @@ struct VoicemailService: VoicemailServing {
 
     private func send(_ request: URLRequest) async throws(VoiceRequestError) -> (Data, Int) {
         do {
-            let (data, response) = try await session.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+            let (bytes, response) = try await session.bytes(for: request)
+            var collected = Data()
+            for try await byte in bytes {
+                collected.append(byte)
+                if collected.count > 16 * 1024 * 1024 { throw VoiceRequestError.invalidResponse }
+            }
+            return (collected, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch let error as VoiceRequestError {
+            throw error
         } catch let error as URLError {
             throw .unreachable(code: error.errorCode)
         } catch {

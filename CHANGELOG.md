@@ -18,6 +18,10 @@ version it needs.
   the direct Wi-Fi or cellular connection always uses TLS.
 - Play and Call back on a voicemail notification ask for the passcode first
   when the Watch is locked.
+- Wave 4.1 audit fixes: TestFlight uploads refuse prefilled server
+  token/secret, oversized server responses are capped, credential storage
+  updates in place in the Keychain, and server URLs with embedded
+  credentials, query, or fragment are rejected.
 
 ## [0.4.0] - 2026-12-07
 

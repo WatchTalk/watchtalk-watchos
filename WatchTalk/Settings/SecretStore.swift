@@ -33,12 +33,25 @@ final class KeychainSecretStore: SecretStoring {
     }
 
     func setSecret(_ value: String?, for key: String) {
-        SecItemDelete(baseQuery(key) as CFDictionary)
-        guard let value, !value.isEmpty else { return }
-        var item = baseQuery(key)
-        item[kSecValueData as String] = Data(value.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        guard let value, !value.isEmpty else {
+            SecItemDelete(baseQuery(key) as CFDictionary)
+            return
+        }
+        // Update in place when present: delete-then-add loses the secret
+        // if the add fails.
+        let attributes: [String: Any] = [
+            kSecValueData as String: Data(value.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let status = SecItemUpdate(baseQuery(key) as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = baseQuery(key)
+            item.merge(attributes) { _, new in new }
+            let addStatus = SecItemAdd(item as CFDictionary, nil)
+            precondition(addStatus == errSecSuccess, "Keychain write failed: \(addStatus)")
+        } else {
+            precondition(status == errSecSuccess, "Keychain update failed: \(status)")
+        }
     }
 
     private func baseQuery(_ key: String) -> [String: Any] {

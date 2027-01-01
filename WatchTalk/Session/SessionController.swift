@@ -239,7 +239,7 @@ final class SessionController {
         case let .success(value):
             server = value
         case let .failure(error):
-            Self.logger.error("Server configuration invalid: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Server configuration invalid: \(String(describing: error), privacy: .private)")
             phase = .failed(.notConfigured)
             return
         }
@@ -635,7 +635,7 @@ final class SessionController {
             fail(.connectionLost, closeCode: WireProtocol.CloseCode.messageTooBig)
             return
         } catch {
-            Self.logger.error("Ignored text message: \(String(describing: error), privacy: .public)")
+            Self.logger.error("Ignored text message: \(String(describing: error), privacy: .private)")
             return
         }
 
@@ -920,7 +920,7 @@ final class SessionController {
     func prefetchOpenings(voicemailIDs: [String]) {
         openings.keepVoicemails(Set(voicemailIDs))
         guard case let .success(server) = configuration() else { return }
-        for id in voicemailIDs {
+        for id in voicemailIDs.prefix(10) {
             openings.fetch(.voicemail(id), voiceID: voices.selectedID, server: server)
         }
     }

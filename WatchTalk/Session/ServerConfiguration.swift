@@ -89,7 +89,9 @@ struct ServerConfiguration: Equatable, Sendable, CustomStringConvertible, Custom
     /// `wss` always; `ws` only for loopback hosts during Simulator
     /// development (SPEC §6.1).
     private static func isAllowed(_ url: URL) -> Bool {
-        guard let host = url.host(), !host.isEmpty else { return false }
+        guard let host = url.host(), !host.isEmpty,
+              url.user() == nil, url.password() == nil,
+              url.query() == nil, url.fragment() == nil else { return false }
         switch url.scheme?.lowercased() {
         case "wss": return true
         case "ws": return ["localhost", "127.0.0.1", "::1"].contains(host.lowercased())
@@ -123,7 +125,13 @@ struct ServerConfiguration: Equatable, Sendable, CustomStringConvertible, Custom
         components?.fragment = nil
         let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
         components?.percentEncodedPath = "/" + path
-            .map { $0.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
+            .map { segment in
+                // "." / ".." must never normalize into another path.
+                if segment == "." || segment == ".." {
+                    return segment.replacingOccurrences(of: ".", with: "%2E")
+                }
+                return segment.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+            }
             .joined(separator: "/")
         request.url = components?.url ?? url
         request.httpMethod = method
